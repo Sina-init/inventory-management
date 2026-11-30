@@ -7,12 +7,3 @@ connection=pyodbc.connect(
     "Trusted_Connection=yes;"
     "TrustServerCertificate=yes;"
 )
-
-cursor=connection.cursor()
-
-cursor.execute("SELECT Name,Price,Stock FROM Products")
-
-rows=cursor.fetchall()
-
-for row in rows:
-    print(row)

@@ -9,13 +9,15 @@ cursor=connection.cursor()
 def showProducts():
     cursor.execute('SELECT * FROM Products')
     rows=cursor.fetchall()
+    print("ID. name - price - stock - categoryid")
     for row in rows:
-        print(f'{row[0]}. {row[1]} - {row[2]} - {row[3]}')
+        print(f'{row[0]}. {row[1]} - {row[2]} - {row[3]} - {row[4]}')
     print()
 
 def showCustomers():
     cursor.execute('SELECT * FROM Customers')
     rows=cursor.fetchall()
+    print("ID. name - phonenumber")
     for row in rows:
         print(f'{row[0]}. {row[1]} - {row[2]}')
     print()
@@ -23,6 +25,7 @@ def showCustomers():
 def showCategories():
     cursor.execute('SELECT * FROM Categories')
     rows=cursor.fetchall()
+    print("ID. name")
     for row in rows:
         print(f'{row[0]}. {row[1]}')
     print()
@@ -30,6 +33,7 @@ def showCategories():
 def showOrders():
     cursor.execute('SELECT * FROM Orders')
     rows=cursor.fetchall()
+    print("ID. Customerid - orderdate - totalamount")
     for row in rows:
         print(f'{row[0]}. {row[1]} - {row[2]} - {row[3]}')
     print()
@@ -68,9 +72,28 @@ def productData(state=""):
     while not categoryID.isdigit():
         categoryID=input(f"Enter the {state}categoryID: ")
     categoryID=int(categoryID)
+    cursor.execute(
+        "SELECT ID FROM Categories"
+        " WHERE ID=?",
+        categoryID
+    )
+    category = cursor.fetchone()
+
+    while category is None:
+        print("Category not found!")
+        categoryID=input(f"Enter the {state}categoryID: ")
+        while not categoryID.isdigit():
+            categoryID=input(f"Enter the {state}categoryID: ")
+        categoryID=int(categoryID)
+
+        cursor.execute(
+            "SELECT ID FROM Categories"
+            " WHERE ID=?",
+            categoryID
+        )
+        category = cursor.fetchone()
     print()
     return productName,price,stock,categoryID
-# showProducts()
 
 def customerData(state=""):
     customerName = input(f"Enter the {state}customer name: ")
@@ -89,13 +112,36 @@ def searchData(name,tableName):
         search
     )
     rows=cursor.fetchall()
+    if not rows:
+        print(f"{name} not found!")
+        return
     for row in rows:
-        # print(f"{row[0]}. {row[1]} - {row[2]}")
         if tableName=="Categories":
             print(f"{row[0]}. {row[1]}")
         else:
             print(f"{row[0]}. {row[1]} - {row[2]}")
-            
+def searchOrder():
+    while True:
+        search=input(f"Enter the OrderId:")
+        if search.isdigit():
+            break
+        print("Enter a number!")
+    cursor.execute(
+        "SELECT * FROM Orders"
+        " WHERE ID=?",
+        search
+    )
+    row=cursor.fetchone()
+    if row is None:
+        print("Order not found!")
+        return
+    cursor.execute(
+        "SELECT Name FROM Customers"
+        " WHERE ID=?",
+        row[1]
+    )
+    customerName=cursor.fetchone()
+    print(f"{row[0]}. {customerName[0]} - {row[2]} - {row[3]}")
 def categoryData(state=""):
     categoryName=input(f"Enter the {state}category Name:")
     while categoryName.isdigit():
@@ -128,7 +174,6 @@ while True:
             if option==1:
                 # Show Products
                 showProducts()
-                print()
             elif option==2:
                 # Add Product
                 productName,price,stock,categoryID=productData()
@@ -147,6 +192,15 @@ while True:
                 while not productID.isdigit():
                     productID=input("Enter productID: ")
                 productID=int(productID)
+                cursor.execute(
+                    "SELECT ID FROM Products"
+                    " WHERE ID=?",
+                    productID
+                )
+                product=cursor.fetchone()
+                if product is None:
+                    print("Product not found!")
+                    continue
                 productName,price,stock,categoryID=productData("new ")
                 cursor.execute(
                     "UPDATE Products "
@@ -162,13 +216,23 @@ while True:
                 showProducts()
                 Id=chooseOptionToDel()
                 cursor.execute(
+                    "SELECT ID FROM Products"
+                    " WHERE ID=?",
+                    Id
+                )
+                product = cursor.fetchone()
+
+                if product is None:
+                    print("Product not found!")
+                    continue
+                cursor.execute(
                     "SELECT COUNT(*) FROM orderItems"
                     " WHERE productID = ?",
                     Id
                 )
                 count=cursor.fetchone()[0]
                 if count>0:
-                    print("The product cann't be deleted because it is used in an order.")
+                    print("The product can't be deleted because it is used in an order.")
                 else:
                     cursor.execute(
                         "DELETE FROM Products"
@@ -176,7 +240,7 @@ while True:
                         Id
                     )
                     connection.commit()
-                    print("The product deleted successfully!")
+                    print("The product was deleted successfully!")
                     print()
                 print()
             elif option==5:
@@ -219,6 +283,15 @@ while True:
                 while not customerID.isdigit():
                     customerID=input("Enter customerID: ")
                 customerID=int(customerID)
+                cursor.execute(
+                    "SELECT ID FROM Customers"
+                    " WHERE ID=?",
+                    customerID
+                )
+                customer=cursor.fetchone()
+                if customer is None:
+                    print("Customer not found!")
+                    continue
                 customerName,customerPhoneNum=customerData("new ")
                 cursor.execute(
                     "UPDATE Customers"
@@ -234,13 +307,31 @@ while True:
                 showCustomers()
                 Id=chooseOptionToDel()
                 cursor.execute(
-                    "DELETE FROM Customers"
+                    "SELECT ID FROM Customers"
                     " WHERE ID=?",
                     Id
                 )
-                connection.commit()
-                print("The customer deleted successfully!")
-                print()
+                row=cursor.fetchone()
+                if row is None:
+                    print("Customer not found!")
+                    continue
+                cursor.execute(
+                    "SELECT COUNT(*) FROM Orders"
+                    " WHERE CustomerID=?",
+                    Id
+                )
+                count=cursor.fetchone()
+                if count[0]>0:
+                    print("The customer can't be deleted because it is used in an order.")
+                else:
+                    cursor.execute(
+                        "DELETE FROM Customers"
+                        " WHERE ID=?",
+                        Id
+                    )
+                    connection.commit()
+                    print("The customer was deleted successfully!")
+                    print()
             elif option==5:
                 # Search Customer
                 searchData("customer","Customers")
@@ -364,6 +455,15 @@ while True:
                     orderID=input("Enter an orderid:")
                 orderID=int(orderID)
                 cursor.execute(
+                    "SELECT ID FROM Orders"
+                    " WHERE ID=?",
+                    orderID
+                )
+                order=cursor.fetchone()
+                if order is None:
+                    print("Order not found!")
+                    continue
+                cursor.execute(
                     "SELECT * FROM OrderItems"
                     " WHERE orderID = ?",
                     orderID
@@ -446,10 +546,49 @@ while True:
                 print("The order changed successfully!")
             elif option==4:
                 # Delete Order
-                pass
+                showOrders()
+                Id=chooseOptionToDel()
+                cursor.execute(
+                    "SELECT ID FROM Orders"
+                    " WHERE ID=?",
+                    Id
+                )
+                order=cursor.fetchone()
+
+                if order is None:
+                    print("Order not found!")
+                    continue
+                cursor.execute(
+                    "SELECT ProductID,Quantity FROM OrderItems"
+                    " WHERE OrderID=?",
+                    Id
+                )
+                rows=cursor.fetchall()
+                if not rows:
+                    print("There is no Order")
+                    continue
+                for row in rows:
+                    cursor.execute(
+                        "UPDATE Products"
+                        " SET Stock=Stock+?"
+                        " WHERE ID=?",
+                        row[1],row[0]
+                    )
+                cursor.execute(
+                    "DELETE FROM OrderItems"
+                    " WHERE OrderID=?",
+                    Id
+                )
+                cursor.execute(
+                    "DELETE FROM Orders"
+                    " WHERE ID=?",
+                    Id
+                )
+                connection.commit()
+                print("The order was deleted successfully!")
             elif option==5:
                 # Search Order
-                pass
+                searchOrder()
             elif option==6:
                 # Back
                 break
@@ -487,6 +626,16 @@ while True:
                 while not categoryID.isdigit():
                     categoryID=input("Enter categoryID:")
                 categoryID=int(categoryID)
+                cursor.execute(
+                    "SELECT ID FROM Categories"
+                    " WHERE ID=?",
+                    categoryID
+                )
+                category = cursor.fetchone()
+
+                if category is None:
+                    print("Category not found!")
+                    continue
                 categoryName=categoryData("new ")
                 cursor.execute(
                     "UPDATE Categories"
@@ -502,13 +651,31 @@ while True:
                 showCategories()
                 Id=chooseOptionToDel()
                 cursor.execute(
-                    "DELETE FROM Categories"
-                    " WHERE Id=?",
+                    "SELECT ID FROM Categories"
+                    " WHERE ID=?",
                     Id
                 )
-                connection.commit()
-                print("The category deleted successfully!")
-                print()
+                row=cursor.fetchone()
+                if row is None:
+                    print("Category not found!")
+                    continue
+                cursor.execute(
+                    "SELECT COUNT(*) FROM Products"
+                    " WHERE CategoryID=?",
+                    Id
+                )
+                count=cursor.fetchone()
+                if count[0]>0:
+                    print("The category can't be deleted because it is used for a product")
+                else:
+                    cursor.execute(
+                        "DELETE FROM Categories"
+                        " WHERE ID=?",
+                        Id
+                    )
+                    connection.commit()
+                    print("The category was deleted successfully!")
+                    print()
             elif option==5:
                 # Search Category
                 searchData("category","Categories")
